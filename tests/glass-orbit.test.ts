@@ -94,15 +94,14 @@ describe('standalone greenhouse orbit', () => {
     expect(pose().theta).toBe(0); expect(pose().phi).toBeCloseTo(Math.PI / 2, 12); expect(pose().radius).toBeCloseTo(initial, 12)
     orbit.dispose()
   })
-  it('orbits and zooms in one touch gesture while reserving single touches for water or Orbit mode', () => {
+  it('orbits and zooms with two fingers while reserving single touches for water', () => {
     const { camera, surface, orbit, pose } = setup()
-    const stroke = vi.fn(), invalidate = vi.fn(), touchOrbit = { current: false }
+    const stroke = vi.fn(), invalidate = vi.fn()
     vi.stubGlobal('window', Object.assign(new EventTarget(), { clearTimeout, setTimeout }))
     orbit.enableDamping = false
     camera.updateMatrixWorld()
     const touch = attachWaterTouch(surface as unknown as HTMLElement, camera, () => defaults,
-      { ready: true, stroke }, invalidate, () => {}, (dx, dy, ratio) => orbit.drag(dx, dy, ratio),
-      undefined, undefined, touchOrbit)
+      { ready: true, stroke }, invalidate, () => {}, (dx, dy, ratio) => orbit.drag(dx, dy, ratio))
     try {
       const start = pose()
       pointer(surface, 'pointerdown', 340, 400, 1, 'touch')
@@ -116,19 +115,13 @@ describe('standalone greenhouse orbit', () => {
       expect(combined.radius).toBeLessThan(start.radius)
       expect(stroke).not.toHaveBeenCalled()
 
-      touchOrbit.current = true
+      camera.updateMatrixWorld()
       pointer(surface, 'pointerdown', 400, 400, 1, 'touch')
       pointer(surface, 'pointermove', 445, 410, 1, 'touch')
       pointer(surface, 'pointerup', 445, 410, 1, 'touch')
       orbit.update()
-      expect(pose().theta).toBeLessThan(combined.theta)
+      expect(pose().theta).toBeCloseTo(combined.theta)
       expect(pose().radius).toBeCloseTo(combined.radius)
-      expect(stroke).not.toHaveBeenCalled()
-
-      touchOrbit.current = false
-      camera.updateMatrixWorld()
-      pointer(surface, 'pointerdown', 400, 400, 1, 'touch')
-      pointer(surface, 'pointerup', 400, 400, 1, 'touch')
       expect(stroke).toHaveBeenCalled()
       expect(surface.capture.size).toBe(0)
     } finally {

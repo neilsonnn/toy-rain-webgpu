@@ -10,13 +10,13 @@ function emptyPress() {
     start: 0, last: 0, carry: 0, pending: 0, next: 0, tailAt: 0, tailEnd: 0 }
 }
 type Press = ReturnType<typeof emptyPress>
-type Contact = { touch: boolean; orbit: boolean; x: number; y: number; force: number; due: number; patter?: Press }
+type Contact = { touch: boolean; x: number; y: number; force: number; due: number; patter?: Press }
 type Pair = { a: Contact; b: Contact; x: number; y: number; span: number }
 
 export function attachWaterTouch(host: HTMLElement, camera: PerspectiveCamera, settings: () => GlassSettings,
   water: { readonly ready: boolean; stroke(ax: number, ay: number, bx: number, by: number, radius: number, pressure: number, dt: number, hits: number, push: boolean): void },
   invalidate: () => void, begin: () => void, orbit: (dx: number, dy: number, distanceRatio: number) => void,
-  onBrushPressed?: (pressed: boolean) => void, pane?: PaneSize, touchOrbit?: { readonly current: boolean }) {
+  onBrushPressed?: (pressed: boolean) => void, pane?: PaneSize) {
   const ray = new Raycaster(), ndc = new Vector2(), plane = new Plane(new Vector3(0, 0, 1), 0), point = new Vector3()
   const pool = Array.from({ length: 24 }, emptyPress), fingers = new Map<number, Contact>()
   let pair: Pair | undefined
@@ -126,9 +126,8 @@ export function attachWaterTouch(host: HTMLElement, camera: PerspectiveCamera, s
   const down = (event: PointerEvent) => {
     if (event.button !== 0 || fingers.has(event.pointerId)) return
     const touch = event.pointerType === 'touch', mouse = event.pointerType === 'mouse', now = performance.now()
-    const orbiting = touch && Boolean(touchOrbit?.current)
-    const c: Contact = { touch, orbit: orbiting, x: event.clientX, y: event.clientY,
-      force: mouse ? .65 : Math.max(.25, event.pressure), due: touch && (orbiting || pair) ? Infinity : now + (touch ? 95 : 0) }
+    const c: Contact = { touch, x: event.clientX, y: event.clientY,
+      force: mouse ? .65 : Math.max(.25, event.pressure), due: touch && pair ? Infinity : now + (touch ? 95 : 0) }
     consume(event)
     if (!fingers.size) begin()
     fingers.set(event.pointerId, c); if (touch) pairTouches()
@@ -147,7 +146,6 @@ export function attachWaterTouch(host: HTMLElement, camera: PerspectiveCamera, s
     c.x = event.clientX; c.y = event.clientY
     if (event.pointerType !== 'mouse') c.force = Math.max(.25, event.pressure)
     if (pair && paired(c)) navigate(pair)
-    else if (!pair && c.orbit) orbit(dx, dy, 1)
     invalidate()
   }
   function release(id: number) {
